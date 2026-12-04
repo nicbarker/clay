@@ -1776,9 +1776,14 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             }
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
+            bool wasBreakBetweenChars = false;
             if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
-                dimensions.width += spaceWidth;
-                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + 1, .width = dimensions.width, .next = -1 }, previousWord);
+                wasBreakBetweenChars = text->chars[end] != ' ';
+                int prevWordOffset = wasBreakBetweenChars ? 0 : 1;
+                if (!wasBreakBetweenChars) {
+                    dimensions.width += spaceWidth;
+                }
+                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + prevWordOffset, .width = dimensions.width, .next = -1 }, previousWord);
                 lineWidth += dimensions.width;
             }
             if (nextTextBreak.type == CLAY_TEXT_BREAK_HARD) {
@@ -1791,7 +1796,9 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
                 measured->containsNewlines = true;
                 lineWidth = 0;
             }
-            start = end + 1;
+            if (!wasBreakBetweenChars) {
+                start = end + 1;
+            }
         }
         end++;
     }
