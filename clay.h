@@ -364,12 +364,27 @@ extern Clay_LayoutConfig CLAY_LAYOUT_DEFAULT;
 // Controls how text "wraps", that is how it is broken into multiple lines when there is insufficient horizontal space.
 typedef CLAY_PACKED_ENUM {
     // (default) breaks on whitespace characters.
-    CLAY_TEXT_WRAP_WORDS,
+    CLAY_TEXT_WRAP_SOFT_BREAKS,
     // Don't break on space characters, only on newlines.
-    CLAY_TEXT_WRAP_NEWLINES,
+    CLAY_TEXT_WRAP_HARD_BREAKS,
     // Disable text wrapping entirely.
     CLAY_TEXT_WRAP_NONE,
 } Clay_TextElementConfigWrapMode;
+
+// Different kinds of text breaks
+typedef CLAY_PACKED_ENUM {
+    // Soft breaks will only break if the line of text would overflow ( e.g. ' ')
+    CLAY_TEXT_BREAK_SOFT,
+    // Always break to a new line (e.g. '\n')
+    CLAY_TEXT_BREAK_HARD,
+    // No break
+    CLAY_TEXT_BREAK_NONE,
+} Clay_TextBreakType;
+
+typedef struct Clay_TextBreak {
+    Clay_TextBreakType type;
+    int32_t pos;
+} Clay_TextBreak;
 
 // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
 typedef CLAY_PACKED_ENUM {
@@ -397,8 +412,8 @@ typedef struct Clay_TextElementConfig {
     // Controls additional vertical space between wrapped lines of text.
     uint16_t lineHeight;
     // Controls how text "wraps", that is how it is broken into multiple lines when there is insufficient horizontal space.
-    // CLAY_TEXT_WRAP_WORDS (default) breaks on whitespace characters.
-    // CLAY_TEXT_WRAP_NEWLINES doesn't break on space characters, only on newlines.
+    // CLAY_TEXT_WRAP_SOFT (default) breaks on soft linebreaks (e.g. whitespace characters in english).
+    // CLAY_TEXT_WRAP_HARD doesn't break on soft linebreaks, only on hard ones (e.g. '\n').
     // CLAY_TEXT_WRAP_NONE disables wrapping entirely.
     Clay_TextElementConfigWrapMode wrapMode;
     // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
@@ -1002,6 +1017,10 @@ CLAY_DLL_EXPORT Clay_ScrollContainerData Clay_GetScrollContainerData(Clay_Elemen
 // - measureTextFunction is a user provided function that adheres to the interface Clay_Dimensions (Clay_StringSlice text, Clay_TextElementConfig *config, void *userData);
 // - userData is a pointer that will be transparently passed through when the measureTextFunction is called.
 CLAY_DLL_EXPORT void Clay_SetMeasureTextFunction(Clay_Dimensions (*measureTextFunction)(Clay_StringSlice text, Clay_TextElementConfig *config, void *userData), void *userData);
+// Binds a callback function that Clay will call to return the position and type of the next text break
+// - textBreakFunction is a user provided function that adheres to the interface Clay_TextBreak (const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData);
+// - userData is a pointer that will be transparently passed through when the textBreakFunction is called.
+CLAY_DLL_EXPORT void Clay_SetTextBreakFunction(Clay_TextBreak (*textBreakFunction)(const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData), void *userData);
 // Experimental - Used in cases where Clay needs to integrate with a system that manages its own scrolling containers externally.
 // Please reach out if you plan to use this function, as it may be subject to change.
 CLAY_DLL_EXPORT void Clay_SetQueryScrollOffsetFunction(Clay_Vector2 (*queryScrollOffsetFunction)(uint32_t elementId, void *userData), void *userData);
@@ -1342,10 +1361,12 @@ struct Clay_Context {
     bool debugModeEnabled;
     bool disableCulling;
     bool externalScrollHandlingEnabled;
+    bool externalTextBreakHandlingEnabled;
     uint32_t debugSelectedElementId;
     uint32_t generation;
     uintptr_t arenaResetOffset;
     void *measureTextUserData;
+    void *textBreakUserData;
     void *queryScrollOffsetUserData;
     Clay_Arena internalArena;
     // Layout Elements / Render Commands
@@ -1397,9 +1418,11 @@ Clay_String Clay__WriteStringToCharBuffer(Clay__charArray *buffer, Clay_String s
 
 #ifdef CLAY_WASM
     __attribute__((import_module("clay"), import_name("measureTextFunction"))) Clay_Dimensions Clay__MeasureText(Clay_StringSlice text, Clay_TextElementConfig *config, void *userData);
+    __attribute__((import_module("clay"), import_name("textBreakFunction"))) Clay_TextBreak Clay__TextBreak(const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData);
     __attribute__((import_module("clay"), import_name("queryScrollOffsetFunction"))) Clay_Vector2 Clay__QueryScrollOffset(uint32_t elementId, void *userData);
 #else
     Clay_Dimensions (*Clay__MeasureText)(Clay_StringSlice text, Clay_TextElementConfig *config, void *userData);
+    Clay_TextBreak (*Clay__TextBreak)(const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData);
     Clay_Vector2 (*Clay__QueryScrollOffset)(uint32_t elementId, void *userData);
 #endif
 
@@ -1636,6 +1659,18 @@ Clay__MeasuredWord *Clay__AddMeasuredWord(Clay__MeasuredWord word, Clay__Measure
     }
 }
 
+Clay_TextBreak Clay__GetTextBreak(const Clay_String *text, int32_t pos) {
+    while (pos < text->length) {
+        if (text->chars[pos] == ' ') {
+            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_SOFT, .pos = pos };
+        } else if (text->chars[pos] == '\n') {
+            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_HARD, .pos = pos };
+        }
+        ++pos;
+    }
+    return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_NONE, .pos = text->length };
+}
+
 Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_TextElementConfig *config) {
     Clay_Context* context = Clay_GetCurrentContext();
     #ifndef CLAY_WASM
@@ -1717,6 +1752,7 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
     float spaceWidth = Clay__MeasureText(CLAY__INIT(Clay_StringSlice) { .length = 1, .chars = CLAY__SPACECHAR.chars, .baseChars = CLAY__SPACECHAR.chars }, config, context->measureTextUserData).width;
     Clay__MeasuredWord tempWord = { .next = -1 };
     Clay__MeasuredWord *previousWord = &tempWord;
+    Clay_TextBreak nextTextBreak = { .type = CLAY_TEXT_BREAK_NONE, .pos = -1, };
     while (end < text->length) {
         if (context->measuredWords.length == context->measuredWords.capacity - 1) {
             if (!context->booleanWarnings.maxTextMeasureCacheExceeded) {
@@ -1728,8 +1764,11 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             }
             return &Clay__MeasureTextCacheItem_DEFAULT;
         }
-        char current = text->chars[end];
-        if (current == ' ' || current == '\n') {
+        if (end > nextTextBreak.pos) {
+            nextTextBreak = (context->externalTextBreakHandlingEnabled && Clay__TextBreak)
+                ? Clay__TextBreak(text, end, config, context->textBreakUserData) : Clay__GetTextBreak(text, end);
+        }
+        if (nextTextBreak.pos == end) {
             int32_t length = end - start;
             Clay_Dimensions dimensions = CLAY__DEFAULT_STRUCT;
             if (length > 0) {
@@ -1737,12 +1776,12 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             }
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
-            if (current == ' ') {
+            if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
                 dimensions.width += spaceWidth;
                 previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + 1, .width = dimensions.width, .next = -1 }, previousWord);
                 lineWidth += dimensions.width;
             }
-            if (current == '\n') {
+            if (nextTextBreak.type == CLAY_TEXT_BREAK_HARD) {
                 if (length > 0) {
                     previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length, .width = dimensions.width, .next = -1 }, previousWord);
                 }
@@ -2363,7 +2402,7 @@ void Clay__SizeContainersAlongAxis(bool xAxis, float deltaTime, Clay__int32_tArr
 
                 if (childSizing.type != CLAY__SIZING_TYPE_PERCENT
                     && childSizing.type != CLAY__SIZING_TYPE_FIXED
-                    && (!childElement->isTextElement || childElement->textConfig.wrapMode == CLAY_TEXT_WRAP_WORDS)
+                    && (!childElement->isTextElement || childElement->textConfig.wrapMode == CLAY_TEXT_WRAP_SOFT_BREAKS)
 //                    && (xAxis || !Clay__ElementHasConfig(childElement, CLAY__ELEMENT_CONFIG_TYPE_ASPECT))
                 ) {
                     Clay__int32_tArray_Add(&resizableContainerBuffer, childElementIndex);
@@ -3715,11 +3754,11 @@ void Clay__RenderDebugView(void) {
                         CLAY_TEXT(Clay__IntToString(textConfig->letterSpacing), infoTextConfig);
                         // .wrapMode
                         CLAY_TEXT(CLAY_STRING("Wrap Mode"), infoTitleConfig);
-                        Clay_String wrapMode = CLAY_STRING("WORDS");
+                        Clay_String wrapMode = CLAY_STRING("SOFT_BREAKS");
                         if (textConfig->wrapMode == CLAY_TEXT_WRAP_NONE) {
                             wrapMode = CLAY_STRING("NONE");
-                        } else if (textConfig->wrapMode == CLAY_TEXT_WRAP_NEWLINES) {
-                            wrapMode = CLAY_STRING("NEWLINES");
+                        } else if (textConfig->wrapMode == CLAY_TEXT_WRAP_HARD_BREAKS) {
+                            wrapMode = CLAY_STRING("HARD_BREAKS");
                         }
                         CLAY_TEXT(wrapMode, infoTextConfig);
                         // .textAlignment
@@ -4059,6 +4098,12 @@ void Clay_SetMeasureTextFunction(Clay_Dimensions (*measureTextFunction)(Clay_Str
     Clay_Context* context = Clay_GetCurrentContext();
     Clay__MeasureText = measureTextFunction;
     context->measureTextUserData = userData;
+}
+void Clay_SetTextBreakFunction(Clay_TextBreak (*textBreakFunction)(const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData), void *userData) {
+    Clay_Context* context = Clay_GetCurrentContext();
+    Clay__TextBreak = textBreakFunction;
+    context->textBreakUserData = userData;
+    context->externalTextBreakHandlingEnabled = true;
 }
 void Clay_SetQueryScrollOffsetFunction(Clay_Vector2 (*queryScrollOffsetFunction)(uint32_t elementId, void *userData), void *userData) {
     Clay_Context* context = Clay_GetCurrentContext();
@@ -4922,6 +4967,12 @@ CLAY_WASM_EXPORT("Clay_SetExternalScrollHandlingEnabled")
 void Clay_SetExternalScrollHandlingEnabled(bool enabled) {
     Clay_Context* context = Clay_GetCurrentContext();
     context->externalScrollHandlingEnabled = enabled;
+}
+
+CLAY_WASM_EXPORT("Clay_SetExternalTextBreakHandlingEnabled")
+void Clay_SetExternalTextBreakHandlingEnabled(bool enabled) {
+    Clay_Context* context = Clay_GetCurrentContext();
+    context->externalTextBreakHandlingEnabled = enabled;
 }
 
 CLAY_WASM_EXPORT("Clay_GetMaxElementCount")
