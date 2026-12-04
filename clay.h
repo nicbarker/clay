@@ -364,9 +364,9 @@ extern Clay_LayoutConfig CLAY_LAYOUT_DEFAULT;
 // Controls how text "wraps", that is how it is broken into multiple lines when there is insufficient horizontal space.
 typedef CLAY_PACKED_ENUM {
     // (default) breaks on whitespace characters.
-    CLAY_TEXT_WRAP_SOFT_BREAKS,
+    CLAY_TEXT_WRAP_WORDS,
     // Don't break on space characters, only on newlines.
-    CLAY_TEXT_WRAP_HARD_BREAKS,
+    CLAY_TEXT_WRAP_NEWLINES,
     // Disable text wrapping entirely.
     CLAY_TEXT_WRAP_NONE,
 } Clay_TextElementConfigWrapMode;
@@ -412,8 +412,8 @@ typedef struct Clay_TextElementConfig {
     // Controls additional vertical space between wrapped lines of text.
     uint16_t lineHeight;
     // Controls how text "wraps", that is how it is broken into multiple lines when there is insufficient horizontal space.
-    // CLAY_TEXT_WRAP_SOFT (default) breaks on soft linebreaks (e.g. whitespace characters in english).
-    // CLAY_TEXT_WRAP_HARD doesn't break on soft linebreaks, only on hard ones (e.g. '\n').
+    // CLAY_TEXT_WRAP_WORDS (default) breaks on whitespace characters.
+    // CLAY_TEXT_WRAP_NEWLINES doesn't break on space characters, only on newlines.
     // CLAY_TEXT_WRAP_NONE disables wrapping entirely.
     Clay_TextElementConfigWrapMode wrapMode;
     // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
@@ -2402,7 +2402,7 @@ void Clay__SizeContainersAlongAxis(bool xAxis, float deltaTime, Clay__int32_tArr
 
                 if (childSizing.type != CLAY__SIZING_TYPE_PERCENT
                     && childSizing.type != CLAY__SIZING_TYPE_FIXED
-                    && (!childElement->isTextElement || childElement->textConfig.wrapMode == CLAY_TEXT_WRAP_SOFT_BREAKS)
+                    && (!childElement->isTextElement || childElement->textConfig.wrapMode == CLAY_TEXT_WRAP_WORDS)
 //                    && (xAxis || !Clay__ElementHasConfig(childElement, CLAY__ELEMENT_CONFIG_TYPE_ASPECT))
                 ) {
                     Clay__int32_tArray_Add(&resizableContainerBuffer, childElementIndex);
@@ -3754,11 +3754,11 @@ void Clay__RenderDebugView(void) {
                         CLAY_TEXT(Clay__IntToString(textConfig->letterSpacing), infoTextConfig);
                         // .wrapMode
                         CLAY_TEXT(CLAY_STRING("Wrap Mode"), infoTitleConfig);
-                        Clay_String wrapMode = CLAY_STRING("SOFT_BREAKS");
+                        Clay_String wrapMode = CLAY_STRING("WORDS");
                         if (textConfig->wrapMode == CLAY_TEXT_WRAP_NONE) {
                             wrapMode = CLAY_STRING("NONE");
-                        } else if (textConfig->wrapMode == CLAY_TEXT_WRAP_HARD_BREAKS) {
-                            wrapMode = CLAY_STRING("HARD_BREAKS");
+                        } else if (textConfig->wrapMode == CLAY_TEXT_WRAP_NEWLINES) {
+                            wrapMode = CLAY_STRING("NEWLINES");
                         }
                         CLAY_TEXT(wrapMode, infoTextConfig);
                         // .textAlignment
