@@ -1776,14 +1776,15 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             }
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
-            bool wasBreakBetweenChars = false;
+            int endSkip = 1;
             if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
-                wasBreakBetweenChars = text->chars[end] != ' ';
-                int prevWordOffset = wasBreakBetweenChars ? 0 : 1;
-                if (!wasBreakBetweenChars) {
+                if (text->chars[end] != ' ') {
+                    // The break is between 2 chars, so dont skip because we would miss one!
+                    endSkip = 0;
+                } else {
                     dimensions.width += spaceWidth;
                 }
-                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + prevWordOffset, .width = dimensions.width, .next = -1 }, previousWord);
+                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + endSkip, .width = dimensions.width, .next = -1 }, previousWord);
                 lineWidth += dimensions.width;
             }
             if (nextTextBreak.type == CLAY_TEXT_BREAK_HARD) {
@@ -1796,9 +1797,7 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
                 measured->containsNewlines = true;
                 lineWidth = 0;
             }
-            if (!wasBreakBetweenChars) {
-                start = end + 1;
-            }
+            start = end + endSkip;
         }
         end++;
     }
