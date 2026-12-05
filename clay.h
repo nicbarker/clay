@@ -384,6 +384,7 @@ typedef CLAY_PACKED_ENUM {
 typedef struct Clay_TextBreak {
     Clay_TextBreakType type;
     int32_t pos;
+    uint8_t length;
 } Clay_TextBreak;
 
 // Controls how wrapped lines of text are horizontally aligned within the outer text bounding box.
@@ -1662,13 +1663,13 @@ Clay__MeasuredWord *Clay__AddMeasuredWord(Clay__MeasuredWord word, Clay__Measure
 Clay_TextBreak Clay__GetTextBreak(const Clay_String *text, int32_t pos) {
     while (pos < text->length) {
         if (text->chars[pos] == ' ') {
-            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_SOFT, .pos = pos };
+            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_SOFT, .pos = pos, .length = 1 };
         } else if (text->chars[pos] == '\n') {
-            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_HARD, .pos = pos };
+            return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_HARD, .pos = pos, .length = 1 };
         }
         ++pos;
     }
-    return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_NONE, .pos = text->length };
+    return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_NONE, .pos = text->length, .length = 0 };
 }
 
 Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_TextElementConfig *config) {
@@ -1752,7 +1753,7 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
     float spaceWidth = Clay__MeasureText(CLAY__INIT(Clay_StringSlice) { .length = 1, .chars = CLAY__SPACECHAR.chars, .baseChars = CLAY__SPACECHAR.chars }, config, context->measureTextUserData).width;
     Clay__MeasuredWord tempWord = { .next = -1 };
     Clay__MeasuredWord *previousWord = &tempWord;
-    Clay_TextBreak nextTextBreak = { .type = CLAY_TEXT_BREAK_NONE, .pos = -1, };
+    Clay_TextBreak nextTextBreak = { .type = CLAY_TEXT_BREAK_NONE, .pos = -1, .length = 0 };
     while (end < text->length) {
         if (context->measuredWords.length == context->measuredWords.capacity - 1) {
             if (!context->booleanWarnings.maxTextMeasureCacheExceeded) {
@@ -1776,28 +1777,24 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             }
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
-            int endSkip = 1;
             if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
-                if (text->chars[end] != ' ') {
-                    // The break is between 2 chars, so dont skip because we would miss one!
-                    endSkip = 0;
-                } else {
+                if (text->chars[end] == ' ') {
                     dimensions.width += spaceWidth;
                 }
-                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + endSkip, .width = dimensions.width, .next = -1 }, previousWord);
+                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length + nextTextBreak.length, .width = dimensions.width, .next = -1 }, previousWord);
                 lineWidth += dimensions.width;
             }
             if (nextTextBreak.type == CLAY_TEXT_BREAK_HARD) {
                 if (length > 0) {
                     previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = start, .length = length, .width = dimensions.width, .next = -1 }, previousWord);
                 }
-                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = end + 1, .length = 0, .width = 0, .next = -1 }, previousWord);
+                previousWord = Clay__AddMeasuredWord(CLAY__INIT(Clay__MeasuredWord) { .startOffset = end + nextTextBreak.length, .length = 0, .width = 0, .next = -1 }, previousWord);
                 lineWidth += dimensions.width;
                 measuredWidth = CLAY__MAX(lineWidth, measuredWidth);
                 measured->containsNewlines = true;
                 lineWidth = 0;
             }
-            start = end + endSkip;
+            start = end + nextTextBreak.length;
         }
         end++;
     }
