@@ -1778,7 +1778,6 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
             if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
-                // Might want to call measure text with the consumed whitespace here instead of always using ASCII space. It could be U+3000 for example
                 if (text->chars[end] == ' ') {
                     dimensions.width += spaceWidth;
                 }
