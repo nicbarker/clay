@@ -1018,7 +1018,7 @@ CLAY_DLL_EXPORT Clay_ScrollContainerData Clay_GetScrollContainerData(Clay_Elemen
 // - measureTextFunction is a user provided function that adheres to the interface Clay_Dimensions (Clay_StringSlice text, Clay_TextElementConfig *config, void *userData);
 // - userData is a pointer that will be transparently passed through when the measureTextFunction is called.
 CLAY_DLL_EXPORT void Clay_SetMeasureTextFunction(Clay_Dimensions (*measureTextFunction)(Clay_StringSlice text, Clay_TextElementConfig *config, void *userData), void *userData);
-// Binds a callback function that Clay will call to return the position and type of the next text break
+// Binds a callback function that Clay will call to return the position, length and type of the next text break
 // - textBreakFunction is a user provided function that adheres to the interface Clay_TextBreak (const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData);
 // - userData is a pointer that will be transparently passed through when the textBreakFunction is called.
 CLAY_DLL_EXPORT void Clay_SetTextBreakFunction(Clay_TextBreak (*textBreakFunction)(const Clay_String *text, int32_t pos, Clay_TextElementConfig *config, void *userData), void *userData);
@@ -1660,7 +1660,7 @@ Clay__MeasuredWord *Clay__AddMeasuredWord(Clay__MeasuredWord word, Clay__Measure
     }
 }
 
-Clay_TextBreak Clay__GetTextBreak(const Clay_String *text, int32_t pos) {
+Clay_TextBreak Clay__DefaultTextBreak(const Clay_String *text, int32_t pos) {
     while (pos < text->length) {
         if (text->chars[pos] == ' ') {
             return CLAY__INIT(Clay_TextBreak){ .type = CLAY_TEXT_BREAK_SOFT, .pos = pos, .length = 1 };
@@ -1767,7 +1767,7 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
         }
         if (end > nextTextBreak.pos) {
             nextTextBreak = (context->externalTextBreakHandlingEnabled && Clay__TextBreak)
-                ? Clay__TextBreak(text, end, config, context->textBreakUserData) : Clay__GetTextBreak(text, end);
+                ? Clay__TextBreak(text, end, config, context->textBreakUserData) : Clay__DefaultTextBreak(text, end);
         }
         if (nextTextBreak.pos == end) {
             int32_t length = end - start;
