@@ -1778,6 +1778,7 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
             measured->minWidth = CLAY__MAX(dimensions.width, measured->minWidth);
             measuredHeight = CLAY__MAX(measuredHeight, dimensions.height);
             if (nextTextBreak.type == CLAY_TEXT_BREAK_SOFT) {
+                // Might want to call measure text with the consumed whitespace here instead of always using ASCII space. It could be U+3000 for example
                 if (text->chars[end] == ' ') {
                     dimensions.width += spaceWidth;
                 }
@@ -1795,6 +1796,10 @@ Clay__MeasureTextCacheItem *Clay__MeasureTextCached(Clay_String *text, Clay_Text
                 lineWidth = 0;
             }
             start = end + nextTextBreak.length;
+            // Skip past the break sequence which could have been encoded as multiple bytes
+            if (nextTextBreak.length > 0) {
+                end = start - 1;
+            }
         }
         end++;
     }
