@@ -4110,7 +4110,7 @@ void Clay_SetTextBreakFunction(Clay_TextBreak (*textBreakFunction)(const Clay_St
     Clay_Context* context = Clay_GetCurrentContext();
     Clay__TextBreak = textBreakFunction;
     context->textBreakUserData = userData;
-    context->externalTextBreakHandlingEnabled = true;
+    context->externalTextBreakHandlingEnabled = textBreakFunction != NULL;
 }
 void Clay_SetQueryScrollOffsetFunction(Clay_Vector2 (*queryScrollOffsetFunction)(uint32_t elementId, void *userData), void *userData) {
     Clay_Context* context = Clay_GetCurrentContext();
