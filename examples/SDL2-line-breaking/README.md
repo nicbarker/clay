@@ -1,8 +1,8 @@
-Line Breaking Demo
+Clay_SetTextBreakFunction Demo
 ====================================================
 
-This example shows how to use the TextBreakFunction callback for custom text breaking behaviour. It uses the SDL2 renderer and
-[kb_text_shape](https://github.com/JimmyLefevre/kb) for line breaking.
+This example shows how to use Clay_SetTextBreakFunction for custom text breaking behaviour. It uses the SDL2 renderer and
+[kb_text_shape](https://github.com/JimmyLefevre/kb) for text breaking.
 
 The text breaking tests are all copied from the [web platform tests](https://web-platform-tests.org/) which has a lot of useful examples for this kind of stuff
  - [line-break-normal-011](https://wpt.live/css/css-text/line-break/line-break-normal-011.xht)
