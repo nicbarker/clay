@@ -61,6 +61,17 @@ jobs:
 
             echo "Building for WASM..."
             clang -c $COMMON_FLAGS -fPIC -target wasm32 -nostdlib -static clay.c -o artifacts/wasm/clay.o
+
+            echo "Building for Android..."
+            ANDROID_NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1)
+            if [ -n "$ANDROID_NDK" ]; then
+              NDKBIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+              mkdir -p artifacts/android-arm64 artifacts/android-x86_64
+              "$NDKBIN/aarch64-linux-android29-clang" -c $COMMON_FLAGS -fPIC -O3 clay.c -o build/android-arm64.o && "$NDKBIN/llvm-ar" rD artifacts/android-arm64/clay.a build/android-arm64.o
+              "$NDKBIN/x86_64-linux-android29-clang" -c $COMMON_FLAGS -fPIC -O3 clay.c -o build/android-x86_64.o && "$NDKBIN/llvm-ar" rD artifacts/android-x86_64/clay.a build/android-x86_64.o
+            else
+              echo "Android NDK not found, skipping Android libs"
+            fi
           elif [[ "$(uname)" == "Darwin" ]]; then
             mkdir -p artifacts/macos
             mkdir -p artifacts/macos-arm64

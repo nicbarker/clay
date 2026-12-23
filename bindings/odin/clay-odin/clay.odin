@@ -4,6 +4,12 @@ import "core:c"
 
 when ODIN_OS == .Windows {
 	foreign import Clay "windows/clay.lib"
+} else when ODIN_PLATFORM_SUBTARGET == .Android {
+	when ODIN_ARCH == .arm64 {
+		foreign import Clay "android-arm64/clay.a"
+	} else when ODIN_ARCH == .amd64 {
+		foreign import Clay "android-x86_64/clay.a"
+	}
 } else when ODIN_OS == .Linux {
 	foreign import Clay "linux/clay.a"
 } else when ODIN_OS == .Darwin {
