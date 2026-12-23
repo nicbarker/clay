@@ -2,6 +2,7 @@ name: Odin Bindings Update
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 jobs:
   check_changes:
     runs-on: ubuntu-latest
@@ -16,7 +17,7 @@ jobs:
       - name: Check if clay.h changed
         id: check_clay
         run: |
-          if git diff --name-only HEAD^ HEAD | grep -Fx "clay.h"; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD^ HEAD | grep -Fx "clay.h"; then
             echo "changed=true" >> $GITHUB_OUTPUT
           else
             echo "changed=false" >> $GITHUB_OUTPUT
@@ -63,7 +64,7 @@ jobs:
             clang -c $COMMON_FLAGS -fPIC -target wasm32 -nostdlib -static clay.c -o artifacts/wasm/clay.o
 
             echo "Building for Android..."
-            ANDROID_NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1)
+            ANDROID_NDK=$(ls -d "$ANDROID_HOME"/ndk/* /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1)
             if [ -n "$ANDROID_NDK" ]; then
               NDKBIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
               mkdir -p artifacts/android-arm64 artifacts/android-x86_64
