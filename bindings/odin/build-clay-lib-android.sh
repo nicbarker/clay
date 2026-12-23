@@ -5,8 +5,8 @@ set -euo pipefail
 
 ndk="${ODIN_ANDROID_NDK:-${ANDROID_NDK_ROOT:-}}"
 if [ -z "$ndk" ]; then
-	echo "Set ODIN_ANDROID_NDK to the Android NDK folder" >&2
-	exit 1
+	echo "Skipping Android libs: ODIN_ANDROID_NDK not set"
+	exit 0
 fi
 api="${ANDROID_API:-29}"
 

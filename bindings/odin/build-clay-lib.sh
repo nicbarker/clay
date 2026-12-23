@@ -9,7 +9,7 @@ rm -f clay-odin/windows/clay.lib && clang -c -DCLAY_IMPLEMENTATION -o clay-odin/
 rm -f clay-odin/linux/clay.a && clang -c -DCLAY_IMPLEMENTATION -o clay.o -ffreestanding -static -target x86_64-unknown-linux-gnu clay.c -fPIC -O3 && ar r clay-odin/linux/clay.a clay.o;
 # WASM
 rm -f clay-odin/wasm/clay.o && clang -c -DCLAY_IMPLEMENTATION -o clay-odin/wasm/clay.o -target wasm32 -nostdlib -static -O3 clay.c;
-# Android arm64 + x86_64 (optional, needs ODIN_ANDROID_NDK)
-if [ -n "${ODIN_ANDROID_NDK:-}" ]; then ./build-clay-lib-android.sh; fi
+# Android arm64 + x86_64 (skipped with log when no NDK set)
+./build-clay-lib-android.sh
 rm clay.o;
 rm clay.c;
