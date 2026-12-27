@@ -88,12 +88,21 @@
 // Note: If a compile error led you here, you might be trying to use CLAY_ID_LOCAL with something other than a string literal. To construct an ID with a dynamic string, use CLAY_SID_LOCAL instead.
 #define CLAY_ID_LOCAL(label) CLAY_SID_LOCAL(CLAY_STRING(label))
 
-#define CLAY_SID_LOCAL(label) Clay__HashString(label, Clay_GetOpenElementId())
+#define CLAY_SID_LOCAL(label) CLAY_SID_LOCAL_TO_PARENT(label, Clay_GetOpenElementId())
 
 // Note: If a compile error led you here, you might be trying to use CLAY_IDI_LOCAL with something other than a string literal. To construct an ID with a dynamic string, use CLAY_SIDI_LOCAL instead.
 #define CLAY_IDI_LOCAL(label, index) CLAY_SIDI_LOCAL(CLAY_STRING(label), index)
 
-#define CLAY_SIDI_LOCAL(label, index) Clay__HashStringWithOffset(label, index, Clay_GetOpenElementId())
+#define CLAY_SIDI_LOCAL(label, index) CLAY_SIDI_LOCAL_TO_PARENT(label, index, Clay_GetOpenElementId())
+
+// Recreate a local ID when its parent is no longer open. Pass the parent's Clay_ElementId.id.
+#define CLAY_ID_LOCAL_TO_PARENT(label, parentId) CLAY_SID_LOCAL_TO_PARENT(CLAY_STRING(label), parentId)
+
+#define CLAY_SID_LOCAL_TO_PARENT(label, parentId) Clay__HashString(label, parentId)
+
+#define CLAY_IDI_LOCAL_TO_PARENT(label, index, parentId) CLAY_SIDI_LOCAL_TO_PARENT(CLAY_STRING(label), index, parentId)
+
+#define CLAY_SIDI_LOCAL_TO_PARENT(label, index, parentId) Clay__HashStringWithOffset(label, index, parentId)
 
 #define CLAY__STRING_LENGTH(s) ((sizeof(s) / sizeof((s)[0])) - sizeof((s)[0]))
 
