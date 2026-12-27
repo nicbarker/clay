@@ -1159,6 +1159,17 @@ Note this macro only works with String literals and won't compile if used with a
 
 A version of [CLAY_IDI_LOCAL](#clay_idi_local) that can be used with heap allocated `char *` data. The underlying `char` data will not be copied internally and should live until at least the next frame.
 
+### CLAY_ID_LOCAL_TO_PARENT()
+
+To look up a local element after `Clay_EndLayout()`, pass its parent's numeric ID explicitly. For example, if a `CLAY_IDI("node", i)` contains a `CLAY_ID_LOCAL("header")`, you can get the header's final bounds with:
+
+```c
+Clay_ElementId node = CLAY_IDI("node", i);
+Clay_ElementData header = Clay_GetElementData(CLAY_ID_LOCAL_TO_PARENT("header", node.id));
+```
+
+For indexed children, use `CLAY_IDI_LOCAL_TO_PARENT("item", index, node.id)`. The `CLAY_SID_LOCAL_TO_PARENT` and `CLAY_SIDI_LOCAL_TO_PARENT` variants take a `Clay_String` instead of a string literal.
+
 ---
 
 ## Data Structures & Definitions
